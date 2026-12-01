@@ -8208,3 +8208,4 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-01T15:01:13+00:00,rss,,,,False,sin items (nivel < 5)
 2026-12-01T15:17:19+00:00,rss,,,,False,sin items (nivel < 5)
 2026-12-01T15:30:59+00:00,rss,,,,False,sin items (nivel < 5)
+2026-12-01T16:01:11+00:00,rss,,,,False,sin items (nivel < 5)
