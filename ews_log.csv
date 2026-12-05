@@ -8400,3 +8400,4 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-05T12:30:55+00:00,rss,,,,False,sin items (nivel < 5)
 2026-12-05T13:01:05+00:00,rss,,,,False,sin items (nivel < 5)
 2026-12-05T13:31:01+00:00,rss,,,,False,sin items (nivel < 5)
+2026-12-05T14:01:06+00:00,rss,,,,False,sin items (nivel < 5)
