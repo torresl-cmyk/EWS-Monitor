@@ -9077,3 +9077,4 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-18T23:30:57+00:00,rss,5,,,False,emergency level 5!
 2026-12-19T00:01:11+00:00,rss,5,,,False,emergency level 5!
 2026-12-19T00:30:58+00:00,rss,5,,,False,emergency level 5!
+2026-12-19T01:01:06+00:00,rss,5,,,False,emergency level 5!
