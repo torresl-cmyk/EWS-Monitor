@@ -2,16 +2,9 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Nube AWS": 1,
-    "Aviación JFK": 1,
-    "Aviación ATL": 1,
-    "Aviación ORD": 1,
-    "Aviación LHR": 1,
-    "Aviación FRA": 1,
-    "Aviación CDG": 1,
-    "Aviación Mundo": 1
+    "Nube AWS": 2
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798299078
+  "last_poll": 1798300870
 }
