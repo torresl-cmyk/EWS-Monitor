@@ -119,8 +119,8 @@ class Global(unittest.TestCase):
 
 class ReportTests(unittest.TestCase):
     def test_ranking(self):
-        watch = R("Aviación", "ATL", 2, "49 cancelaciones hoy (umbral 50)")
-        with patch.object(g, "history", return_value=({"Aviación ATL": 47}, {})):
+        watch = R("Aviación", "ATL", 2, "salidas 8% · llegadas 3%")
+        with patch.object(g, "history", return_value=({"Aviación ATL": 6}, {})):
             body = g.report(
                 [OK, watch, R("Nube", "AWS", 0, "sin datos")], NOW, {}, "PRUEBA", 0
             )
@@ -159,3 +159,54 @@ class ReportTests(unittest.TestCase):
             send.assert_called_once()
             self.assertIn("PRUEBA", send.call_args.args[0])
             write.assert_not_called()
+
+
+class AviationRates(unittest.TestCase):
+    def test_strict_cutoffs(self):
+        for p, level in [
+            (0, 1),
+            (4.99, 1),
+            (5, 2),
+            (25, 2),
+            (25.01, 3),
+            (40, 3),
+            (40.01, 4),
+            (50, 4),
+            (50.01, 5),
+            (100, 5),
+        ]:
+            self.assertEqual(gs.flight_level(p), level)
+        for p in (-1, 101):
+            with self.assertRaises(ValueError):
+                gs.flight_level(p)
+
+    def test_airport_rate(self):
+        def row(direction, rate):
+            return f'<table id="{direction}-cancel-table"><th>Cancelled</th><tr><td>19</td><td>{rate}%</td><td>82</td><td>99%</td><td><a href="/live/airport/KATL/cancelled_{direction}">ATL</a></td></tr></table>'
+
+        with patch.object(
+            gs, "get", side_effect=[row("origin", 1), row("destination", 41)]
+        ):
+            r = gs.flight("ATL", NOW)
+        self.assertEqual(r.level, 4)
+        self.assertEqual(g.severity([r, OK]), 4)
+        self.assertEqual(g.metric(r), 41)
+        with self.assertRaises(ValueError):
+            gs.airport_rate(row("origin", 12), "KORD", "origin")
+        with self.assertRaises(ValueError):
+            gs.airport_rate(row("origin", 101), "KATL", "origin")
+        with self.assertRaises(ValueError):
+            g.metric(R("Aviación", "ATL", 2, "49 cancelaciones hoy (umbral 50)"))
+
+    def test_escalation(self):
+        state = {}
+        send = Mock(return_value=True)
+        for n, pct in enumerate([25, 26, 40, 41, 50, 51]):
+            r = R(
+                "Aviación", "ATL", gs.flight_level(pct), f"salidas {pct}% · llegadas 0%"
+            )
+            g.analyze([r], state, NOW + n * 100, False, send)
+        self.assertEqual(
+            [c.args[0].splitlines()[0] for c in send.call_args_list],
+            ["🟠 NIVEL 3/5 · ALERTA", "🔴 NIVEL 4/5 · GRAVE", "🟣 NIVEL 5/5 · EXTREMO"],
+        )
