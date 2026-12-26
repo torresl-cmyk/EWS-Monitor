@@ -1,6 +1,7 @@
 """Lecturas públicas para EWS Global. Fallas o datos viejos nunca equivalen a cero."""
 
 import gzip
+import re
 import io
 import csv
 import datetime as dt
@@ -59,7 +60,8 @@ class Reading:
 
 def get(url, max_age=1800):
     req = urllib.request.Request(
-        url, headers={"User-Agent": UA, "Accept-Language": "en", "Accept-Encoding": "gzip"}
+        url,
+        headers={"User-Agent": UA, "Accept-Language": "en", "Accept-Encoding": "gzip"},
     )
     with urllib.request.urlopen(req, timeout=12) as response:
         date = email.utils.parsedate_to_datetime(response.headers["Date"])
@@ -186,21 +188,58 @@ def demand(zone, now):
     )
 
 
+def flight_level(pct):
+    if not 0 <= pct <= 100:
+        raise ValueError("porcentaje inválido")
+    return 5 if pct > 50 else 4 if pct > 40 else 3 if pct > 25 else 2 if pct >= 5 else 1
+
+
+def airport_rate(page, icao, direction):
+    if f'id="{direction}-cancel-table"' not in page or "Cancelled" not in page:
+        raise ValueError("tabla de cancelaciones ausente")
+    found = []
+    for row in page.split("</tr>"):
+        if f"/airport/{icao}/cancelled_{direction}" not in row:
+            continue
+        cells = re.findall(r"<td\b[^>]*>\s*([^<]*)\s*</td>", row)
+        if (
+            len(cells) < 2
+            or not re.fullmatch(r"[0-9,]+", cells[0])
+            or not re.fullmatch(r"\d+(?:\.\d+)?%", cells[1])
+        ):
+            raise ValueError("formato de cancelaciones")
+        pct = float(cells[1][:-1])
+        if pct > 100 or (pct and not int(cells[0].replace(",", ""))):
+            raise ValueError("porcentaje inconsistente")
+        found.append(pct)
+    if len(found) != 1:
+        raise ValueError("falta fila única del aeropuerto")
+    return found[0]
+
+
 def flight(code, now):
-    url = FA + ("/" + code if code != "Mundo" else "")
-    n, _ = legacy.cancellations(get(url), code, AIR)
-    threshold = 5000 if code == "Mundo" else 50
-    links = [url]
-    if code in US_AIR or code == "Mundo":
-        links.append("https://nasstatus.faa.gov/")
-    if code not in US_AIR:
-        links.append("https://www.eurocontrol.int/performance/live.html")
+    if code == "Mundo":
+        n, _ = legacy.cancellations(get(FA), code, AIR)
+        return Reading(
+            "Aviación", code, 1, f"{n} cancelaciones mundiales (informativo)", (FA,)
+        )
+    icao = AIR[code]
+    rates = []
+    for direction in ("origin", "destination"):
+        board = f"https://www.flightaware.com/ajax/airport/cancelled_count.rvt?type={direction}&timePeriod=today&airportFilter={icao}"
+        rates.append(airport_rate(get(board), icao, direction))
+    departure, arrival = rates
+    alt = (
+        "https://nasstatus.faa.gov/"
+        if code in US_AIR
+        else "https://www.eurocontrol.int/performance/live.html"
+    )
     return Reading(
         "Aviación",
         code,
-        3 if n >= threshold else 2 if n >= threshold / 2 else 1,
-        f"{n} cancelaciones hoy (umbral {threshold})",
-        tuple(links),
+        flight_level(max(rates)),
+        f"salidas {departure:g}% · llegadas {arrival:g}%",
+        (FA + "/" + icao, alt),
     )
 
 
@@ -240,7 +279,9 @@ def cloud(name, now):
             raise ValueError("fecha AWS")
         major = any(now - ts < 86400 for ts in starts)
         return Reading(
-            "Nube", name, 3 if major else 2 if incidents else 1,
+            "Nube",
+            name,
+            3 if major else 2 if incidents else 1,
             f"{len(incidents)} avisos vigentes, "
             f"{sum(now - ts < 86400 for ts in starts)} iniciados en 24 h",
             (link,),
