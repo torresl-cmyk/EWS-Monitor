@@ -16,12 +16,18 @@ Una consulta completa comprende 25 indicadores de cuatro sectores. Las observaci
 
 ## Telegram y auditoría
 
-- Nivel 0 indica una lectura ausente. Niveles 1 y 2 quedan en el historial. Un sector con aviso activa nivel 3, dos sectores nivel 4 y tres o más nivel 5. El nivel global es independiente del nivel del RSS.
+- Nivel 0 indica una lectura ausente. El nivel 1 indica normalidad en lo observado. El nivel 2 indica al menos una señal en vigilancia sin alertas. Ambos quedan en el historial. Un sector con aviso activa nivel 3, dos sectores nivel 4 y tres o más nivel 5. El nivel global es independiente del nivel del RSS.
 - Alerta al aparecer una señal importante, al escalar y cada hora si continúa en 4 o 5. El cierre requiere que las señales activas se despejen. Los datos ausentes no cierran por sí mismos un episodio.
-- Aviso técnico si una lectura falla en tres consultas consecutivas, más aviso de recuperación. Si todo el proceso de GitHub se detiene no puede alertar por su propia ausencia.
-- Latido en la primera consulta del sábado a partir de las 15 h de Buenos Aires. La entrada manual heartbeat solicita un latido. Un envío rechazado por Telegram se vuelve a evaluar en la próxima consulta. La entrega y el guardado en Git no son una transacción atómica.
+- Aviso técnico cuando falla más del 20 % o un sector entero en tres consultas consecutivas, más aviso de recuperación. Las fallas aisladas se incluyen en el informe. Si todo el proceso de GitHub se detiene no puede alertar por su propia ausencia.
+- Informe semanal en la primera consulta del sábado a partir de las 15 h de Buenos Aires. La entrada manual heartbeat solicita una única prueba con lecturas actuales sin modificar estado ni historial. Un envío rechazado por Telegram se vuelve a evaluar en la próxima consulta. La entrega y el guardado en Git no son una transacción atómica.
 - El archivo ews_log.csv es público. La fila global resume los avisos enviados. En ews_state.json se guardan episodios y marcas temporales. Los secretos TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID solo se configuran en GitHub Actions.
 - El trabajo de verificación disparado por cambios de código usa datos públicos y carece de secretos. Revisar la línea «Lecturas válidas» y las advertencias incluso si el trabajo termina correctamente.
+
+## Informe ordenado por prioridad
+
+Se muestran cinco rubros. Jets y vuelos comerciales cuentan como un solo sector para la gravedad. Se ordenan por el mayor nivel observado y los aeropuertos por cercanía al umbral. Los avisos semanales cuentan mensajes de alerta enviados, incluidas actualizaciones. La escala describe señales observadas, sin estimar la probabilidad de crisis.
+
+Las flechas comparan el valor con el control anterior dentro de 90 minutos. Se omiten los descensos de cancelaciones acumuladas para evitar interpretar reinicios como mejoras. Los cambios porcentuales se expresan en puntos porcentuales. Desde siete días con datos se muestra para indicadores en vigilancia o alerta la mediana de la última medición de la misma hora argentina por día en los 30 días anteriores. La comparación es informativa y no modifica umbrales.
 
 ## Pruebas
 
