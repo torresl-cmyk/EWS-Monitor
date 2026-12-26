@@ -8,7 +8,7 @@ Monitor personal con alertas de Telegram. GitHub Actions solicita una consulta a
 |---|---|---|
 | Internet | IODA en DE, FR, GB, ES, IT, NL, CH, SE y PL | Caída de al menos 20 % en la mediana de las últimas tres muestras consecutivas de redes que responden respecto de la mediana de hasta siete días, excluidas las últimas dos horas. Se exige al menos un día de referencia. |
 | Electricidad | Francia (RTE), Alemania (Bundesnetzagentur, SMARD, CC BY 4.0), California (CAISO) y Nueva York (NYISO) | Dos observaciones consecutivas de demanda al menos 20 % por debajo del pronóstico del operador. Son cuatro zonas de referencia. La diferencia por sí sola no confirma un apagón. |
-| Aviación comercial | FlightAware, aeropuertos JFK, ATL, ORD, LHR, CDG y FRA, y total mundial | 50 cancelaciones acumuladas en el día en un aeropuerto o 5.000 globales. No se suman los aeropuertos al total mundial. No se cuentan las demoras. |
+| Aviación comercial | FlightAware, aeropuertos JFK, ATL, ORD, LHR, CDG y FRA, y total mundial | Se evalúa por aeropuerto el mayor porcentaje diario publicado entre salidas y llegadas canceladas. Vigilancia desde 5 %, alerta por encima de 25 %, grave por encima de 40 %, extremo por encima de 50 %. Las tablas de FlightAware publican porcentajes enteros. Se requieren ambas direcciones. El recuento mundial es informativo y no dispara avisos. |
 | Jets | RSS de ews.kylemcdonald.net | Evento EWS de nivel 5 publicado en la última hora. Se conserva el identificador del último evento notificado. La fuente solo publica eventos de nivel 5. |
 | Nube | AWS, Azure, Google Cloud y Cloudflare | Aviso vigente de AWS iniciado en las últimas 24 h (los anteriores quedan en nivel 2), publicación reciente de Azure en 24 h salvo cierre identificado, interrupción o gravedad alta en Google Cloud, incidente mayor o crítico en Cloudflare. Comprobar el alcance en la página oficial. |
 
@@ -16,7 +16,7 @@ Una consulta completa comprende 25 indicadores de cuatro sectores. Las observaci
 
 ## Telegram y auditoría
 
-- Nivel 0 indica una lectura ausente. El nivel 1 indica normalidad en lo observado. El nivel 2 indica al menos una señal en vigilancia sin alertas. Ambos quedan en el historial. Un sector con aviso activa nivel 3, dos sectores nivel 4 y tres o más nivel 5. El nivel global es independiente del nivel del RSS.
+- Nivel 0 indica una lectura ausente. El nivel 1 indica normalidad en lo observado. El nivel 2 indica al menos una señal en vigilancia sin alertas. Ambos quedan en el historial. Un sector con aviso activa nivel 3, dos sectores nivel 4 y tres o más nivel 5. El nivel global conserva como mínimo la gravedad más alta de aviación y es independiente del nivel del RSS.
 - Alerta al aparecer una señal importante, al escalar y cada hora si continúa en 4 o 5. El cierre requiere que las señales activas se despejen. Los datos ausentes no cierran por sí mismos un episodio.
 - Aviso técnico cuando falla más del 20 % o un sector entero en tres consultas consecutivas, más aviso de recuperación. Las fallas aisladas se incluyen en el informe. Si todo el proceso de GitHub se detiene no puede alertar por su propia ausencia.
 - Informe semanal en la primera consulta del sábado a partir de las 15 h de Buenos Aires. La entrada manual heartbeat solicita una única prueba con lecturas actuales sin modificar estado ni historial. Un envío rechazado por Telegram se vuelve a evaluar en la próxima consulta. La entrega y el guardado en Git no son una transacción atómica.
@@ -25,9 +25,9 @@ Una consulta completa comprende 25 indicadores de cuatro sectores. Las observaci
 
 ## Informe ordenado por prioridad
 
-Se muestran cinco rubros. Jets y vuelos comerciales cuentan como un solo sector para la gravedad. Se ordenan por el mayor nivel observado y los aeropuertos por cercanía al umbral. Los avisos semanales cuentan mensajes de alerta enviados, incluidas actualizaciones. La escala describe señales observadas, sin estimar la probabilidad de crisis.
+Se muestran cinco rubros. Jets y vuelos comerciales cuentan como un solo sector para la gravedad. Se ordenan por el mayor nivel observado y los aeropuertos por su mayor tasa de cancelación. Los avisos semanales cuentan mensajes de alerta enviados, incluidas actualizaciones. La escala describe señales observadas, sin estimar la probabilidad de crisis.
 
-Las flechas comparan el valor con el control anterior dentro de 90 minutos. Se omiten los descensos de cancelaciones acumuladas para evitar interpretar reinicios como mejoras. Los cambios porcentuales se expresan en puntos porcentuales. Desde siete días con datos se muestra para indicadores en vigilancia o alerta la mediana de la última medición de la misma hora argentina por día en los 30 días anteriores. La comparación es informativa y no modifica umbrales.
+Las flechas comparan el valor con el control anterior dentro de 90 minutos. En aviación se comparan tasas del mismo día argentino. Se excluyen los conteos históricos anteriores al cambio de métrica. Los cambios porcentuales se expresan en puntos porcentuales. Desde siete días con datos se muestra para indicadores en vigilancia o alerta la mediana de la última medición de la misma hora argentina por día en los 30 días anteriores. La comparación es informativa y no modifica umbrales.
 
 ## Pruebas
 
