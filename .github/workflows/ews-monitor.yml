@@ -39,13 +39,6 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest -v test_ews_signals test_global
       - run: python ews_global.py --dry-run
-      - name: Informe de prueba autorizado
-        if: github.run_attempt == '1' && github.event.before == '76dc0af322a160d7ea471d842ba54c0626f50e4e' && github.event.head_commit.message == 'Send requested one-time US and Europe cloud monitoring report 2026-12-26'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EWS_HEARTBEAT: '1'
-        run: python ews_global.py
 
   check:
     if: github.event_name != 'push'
