@@ -96,6 +96,8 @@ class Global(unittest.TestCase):
     def test_cloud(self):
         for name, body, expected in [
             ("AWS", "[]", 1),
+            ("AWS", '[{"date":1772369485}]', 2),
+            ("AWS", '[{"date":1798295900}]', 3),
             ("Google Cloud", '[{"begin":"x","status":"SERVICE_OUTAGE"}]', 3),
             ("Azure", "<rss><channel><title>Azure Status</title></channel></rss>", 1),
             ("Cloudflare", '{"incidents":[{"impact":"minor"}]}', 2),
