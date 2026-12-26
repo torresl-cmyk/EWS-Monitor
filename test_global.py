@@ -15,6 +15,18 @@ GAP = R("Internet", "Francia", 0, "sin datos")
 
 
 class Global(unittest.TestCase):
+    def test_aws_compressed(self):
+        import gzip
+        import email.utils
+        from unittest.mock import MagicMock
+
+        response = MagicMock()
+        response.headers = {"Date": email.utils.formatdate(usegmt=True)}
+        response.read.return_value = gzip.compress(b"[]")
+        with patch("urllib.request.urlopen") as request:
+            request.return_value.__enter__.return_value = response
+            self.assertEqual(gs.cloud("AWS", NOW).level, 1)
+
     def test_scope(self):
         checks = list(gs.sources())
         self.assertEqual(len(checks), 25)
