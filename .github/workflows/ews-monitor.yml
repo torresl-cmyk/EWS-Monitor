@@ -39,6 +39,13 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest -v test_ews_signals test_global
       - run: python ews_global.py --dry-run
+      - name: Informe de prueba autorizado
+        if: github.run_attempt == '1' && github.event.before == '64521eb467138b1d5f8791486810e2b56d79742b' && github.event.head_commit.message == 'Send requested one-time percentage report 2026-12-26'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EWS_HEARTBEAT: '1'
+        run: python ews_global.py
 
   check:
     if: github.event_name != 'push'
