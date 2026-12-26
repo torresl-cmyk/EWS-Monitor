@@ -8,11 +8,11 @@ Monitor personal con alertas de Telegram. GitHub Actions solicita una consulta a
 |---|---|---|
 | Internet | IODA en DE, FR, GB, ES, IT, NL, CH, SE y PL | Caída de al menos 20 % en la mediana de las últimas tres muestras consecutivas de redes que responden respecto de la mediana de hasta siete días, excluidas las últimas dos horas. Se exige al menos un día de referencia. |
 | Electricidad | Francia (RTE), Alemania (Bundesnetzagentur, SMARD, CC BY 4.0), California (CAISO) y Nueva York (NYISO) | Dos observaciones consecutivas de demanda al menos 20 % por debajo del pronóstico del operador. Son cuatro zonas de referencia. La diferencia por sí sola no confirma un apagón. |
-| Aviación comercial | FlightAware, aeropuertos JFK, ATL, ORD, LHR, CDG y FRA, y total mundial | Se evalúa por aeropuerto el mayor porcentaje diario publicado entre salidas y llegadas canceladas. Vigilancia desde 5 %, alerta por encima de 25 %, grave por encima de 40 %, extremo por encima de 50 %. Las tablas de FlightAware publican porcentajes enteros. Se requieren ambas direcciones. El recuento mundial es informativo y no dispara avisos. |
+| Aviación comercial | FlightAware, aeropuertos JFK, ATL, ORD, LHR, CDG y FRA | Se evalúa por aeropuerto el mayor porcentaje diario publicado entre salidas y llegadas canceladas. Vigilancia desde 5 %, alerta por encima de 25 %, grave por encima de 40 %, extremo por encima de 50 %. Las tablas de FlightAware publican porcentajes enteros. Se requieren ambas direcciones. Telegram muestra únicamente la tasa máxima entre las lecturas disponibles de los seis aeropuertos y los tres umbrales de alerta. Es el porcentaje de vuelos cancelados de hoy, sin comparar con el control anterior. |
 | Jets | RSS de ews.kylemcdonald.net | Evento EWS de nivel 5 publicado en la última hora. Se conserva el identificador del último evento notificado. La fuente solo publica eventos de nivel 5. |
 | Nube | AWS, Azure, Google Cloud y Cloudflare | Aviso vigente de AWS iniciado en las últimas 24 h (los anteriores quedan en nivel 2), publicación reciente de Azure en 24 h salvo cierre identificado, interrupción o gravedad alta en Google Cloud, incidente mayor o crítico en Cloudflare. Comprobar el alcance en la página oficial. |
 
-Una consulta completa comprende 25 indicadores de cuatro sectores. Las observaciones tienen diferentes demoras y los indicadores pueden compartir una causa. Los enlaces de contraste y prensa son para verificación manual. Los umbrales son experimentales. Una alerta indica anomalías en las mediciones, sin determinar causas, riesgo personal o probabilidad de una crisis.
+Una consulta completa comprende 24 indicadores de cuatro sectores. Las observaciones tienen diferentes demoras y los indicadores pueden compartir una causa. Los enlaces de contraste y prensa son para verificación manual. Los umbrales son experimentales. Una alerta indica anomalías en las mediciones, sin determinar causas, riesgo personal o probabilidad de una crisis.
 
 ## Telegram y auditoría
 
@@ -27,7 +27,7 @@ Una consulta completa comprende 25 indicadores de cuatro sectores. Las observaci
 
 Se muestran cinco rubros. Jets y vuelos comerciales cuentan como un solo sector para la gravedad. Se ordenan por el mayor nivel observado y los aeropuertos por su mayor tasa de cancelación. Los avisos semanales cuentan mensajes de alerta enviados, incluidas actualizaciones. La escala describe señales observadas, sin estimar la probabilidad de crisis.
 
-Las flechas comparan el valor con el control anterior dentro de 90 minutos. En aviación se comparan tasas del mismo día argentino. Se excluyen los conteos históricos anteriores al cambio de métrica. Los cambios porcentuales se expresan en puntos porcentuales. Desde siete días con datos se muestra para indicadores en vigilancia o alerta la mediana de la última medición de la misma hora argentina por día en los 30 días anteriores. La comparación es informativa y no modifica umbrales.
+Las flechas comparan el valor con el control anterior dentro de 90 minutos. Aviación se excluye de las comparaciones del informe. Los cambios porcentuales se expresan en puntos porcentuales. Desde siete días con datos se muestra para indicadores en vigilancia o alerta la mediana de la última medición de la misma hora argentina por día en los 30 días anteriores. La comparación es informativa y no modifica umbrales.
 
 ## Pruebas
 

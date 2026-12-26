@@ -44,7 +44,6 @@ CITIES = dict(
     LHR="Londres",
     CDG="París",
     FRA="Fráncfort",
-    Mundo="Mundial",
 )
 
 
@@ -72,8 +71,6 @@ def group(r):
 
 def metric(r):
     if r.sector == "Aviación" and r.label in CITIES:
-        if r.label == "Mundo":
-            return None
         if not r.detail.startswith("salidas "):
             raise ValueError("sin tasa comparable")
         return max(float(v[:-1]) for v in r.detail.split() if v.endswith("%"))
@@ -88,7 +85,7 @@ def history(rows, now):
     here = dt.datetime.fromtimestamp(now, ARG)
     last = {}
     daily = {}
-    lookup = {key(r): r for r in rows if r.level and r.label != "Jets"}
+    lookup = {key(r): r for r in rows if r.level and r.sector != "Aviación"}
     try:
         with open(bot.LOG_FILE, encoding="utf8", newline="") as source:
             for row in csv.reader(source):
@@ -153,7 +150,7 @@ def trend(r, last, daily):
 def priority(r):
     try:
         if r.level and r.label in CITIES:
-            return (r.level, metric(r) if r.label != "Mundo" else -1)
+            return (r.level, metric(r))
     except (ValueError, IndexError):
         pass
     return (r.level, 0)
@@ -198,17 +195,14 @@ def report(rows, now, state, kind, weekly=None, start=None):
         top = items[0].level
         prefix = f"{COLORS[top]} {idx}. {name}"
         if name == "Aviación comercial":
-            airports = [r for r in items if r.label != "Mundo" and r.level]
-            lines.append(
-                prefix if airports else "⚪ Aviación comercial · sin porcentajes"
-            )
-            for r in airports[: max(2, sum(r.level >= 2 for r in airports))]:
-                lines.append(f"{CITIES[r.label]} · {r.detail}" + trend(r, last, daily))
-            if airports:
-                lines.append("Mayor tasa · alerta >25% · grave >40% · extremo >50%")
-            for r in items:
-                if r.label == "Mundo" and r.level:
-                    lines.append(r.detail)
+            rates = [metric(r) for r in items if r.level]
+            if rates:
+                lines.append(
+                    f"{prefix} · máxima tasa de cancelaciones de hoy {max(rates):g}%"
+                )
+                lines.append("Alerta >25% · Grave >40% · Extremo >50%")
+            else:
+                lines.append(prefix + " · sin datos")
             continue
         if not top:
             lines.append(prefix + " · sin datos")

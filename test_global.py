@@ -29,8 +29,8 @@ class Global(unittest.TestCase):
 
     def test_scope(self):
         checks = list(gs.sources())
-        self.assertEqual(len(checks), 25)
-        self.assertEqual(len({(a, b) for a, b, _ in checks}), 25)
+        self.assertEqual(len(checks), 24)
+        self.assertEqual(len({(a, b) for a, b, _ in checks}), 24)
         self.assertEqual(len(gs.EU), 9)
         self.assertEqual(
             {a for a, _, _ in checks}, {"Nube", "Internet", "Aviación", "Electricidad"}
@@ -126,13 +126,30 @@ class ReportTests(unittest.TestCase):
             )
         self.assertIn("NIVEL 2/5", body)
         self.assertIn("1. Aviación", body)
-        self.assertIn("↑2", body)
+        self.assertIn("máxima tasa de cancelaciones de hoy 8%", body)
+        self.assertNotIn("↑2", body)
         self.assertIn("2/3 (67%)", body)
         self.assertIn("Sin datos · Nube AWS", body)
         self.assertEqual(g.severity([watch, NET]), 3)
         self.assertEqual(g.severity([GAP]), 0)
         self.assertEqual(g.severity([OK]), 1)
         self.assertEqual(g.severity([watch, OK]), 2)
+
+    def test_one_aviation_value(self):
+        rows = [
+            R("Aviación", "JFK", 1, "salidas 2% · llegadas 1%"),
+            R("Aviación", "ATL", 3, "salidas 1% · llegadas 26%"),
+        ]
+        body = g.report(rows, NOW, {}, "PRUEBA")
+        self.assertIn("máxima tasa de cancelaciones de hoy 26%", body)
+        self.assertIn("Alerta >25% · Grave >40% · Extremo >50%", body)
+        for word in ("Atlanta", "JFK", "salidas", "llegadas", "mundial", "↑", "↓", "→"):
+            self.assertNotIn(word, body)
+        self.assertNotIn("Mundo", gs.AIR)
+        gap = R("Aviación", "ATL", 0, "sin datos")
+        body = g.report([gap], NOW, {}, "PRUEBA")
+        self.assertNotIn("tasa de cancelaciones", body)
+        self.assertIn("sin datos", body)
 
     def test_small_gap_quiet(self):
         state = {}

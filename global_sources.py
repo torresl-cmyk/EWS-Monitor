@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from ews_signals import UA, IODA, FA, fresh, internet
-import ews_signals as legacy
 
 EU = dict(
     DE="Alemania",
@@ -29,9 +28,7 @@ EU = dict(
     SE="Suecia",
     PL="Polonia",
 )
-AIR = dict(
-    JFK="KJFK", ATL="KATL", ORD="KORD", LHR="EGLL", FRA="EDDF", CDG="LFPG", Mundo=""
-)
+AIR = dict(JFK="KJFK", ATL="KATL", ORD="KORD", LHR="EGLL", FRA="EDDF", CDG="LFPG")
 CLOUD = {
     "AWS": "https://health.aws.amazon.com/health/status",
     "Azure": "https://azure.status.microsoft/en-us/status/",
@@ -218,11 +215,6 @@ def airport_rate(page, icao, direction):
 
 
 def flight(code, now):
-    if code == "Mundo":
-        n, _ = legacy.cancellations(get(FA), code, AIR)
-        return Reading(
-            "Aviación", code, 1, f"{n} cancelaciones mundiales (informativo)", (FA,)
-        )
     icao = AIR[code]
     rates = []
     for direction in ("origin", "destination"):
