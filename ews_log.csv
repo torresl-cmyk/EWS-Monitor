@@ -9626,3 +9626,29 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-26T17:31:04+00:00,Aviación CDG,1,,,False,1 cancelaciones hoy (umbral 50)
 2026-12-26T17:31:04+00:00,Aviación Mundo,1,,,False,767 cancelaciones hoy (umbral 5000)
 2026-12-26T17:31:04+00:00,global,1,,,False,24/25; []; errores=[]
+2026-12-26T18:01:19+00:00,Aviación Jets,1,,,False,sin evento reciente de nivel 5
+2026-12-26T18:01:19+00:00,Nube AWS,0,,,False,sin datos
+2026-12-26T18:01:19+00:00,Nube Azure,1,,,False,0 avisos públicos en 24 h
+2026-12-26T18:01:19+00:00,Nube Google Cloud,1,,,False,0 avisos públicos activos
+2026-12-26T18:01:19+00:00,Nube Cloudflare,2,,,False,2 avisos públicos activos
+2026-12-26T18:01:19+00:00,Electricidad Francia,1,,,False,demanda +3.1% vs prevista (16 min de antigüedad)
+2026-12-26T18:01:19+00:00,Electricidad Alemania,1,,,False,demanda +2.6% vs prevista (61 min de antigüedad)
+2026-12-26T18:01:19+00:00,Electricidad California,1,,,False,demanda +0.4% vs prevista (11 min de antigüedad)
+2026-12-26T18:01:19+00:00,Electricidad Nueva York,0,,,False,sin datos
+2026-12-26T18:01:19+00:00,Internet Alemania,1,,,False,+0.0% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Francia,1,,,False,-0.2% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Reino Unido,1,,,False,-0.1% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet España,1,,,False,-0.1% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Italia,1,,,False,-0.0% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Países Bajos,1,,,False,-0.0% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Suiza,1,,,False,-0.2% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Suecia,1,,,False,+0.2% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Internet Polonia,1,,,False,-0.0% de redes que responden vs mediana 7 días
+2026-12-26T18:01:19+00:00,Aviación JFK,2,,,False,31 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación ATL,2,,,False,49 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación ORD,1,,,False,8 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación LHR,1,,,False,11 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación FRA,1,,,False,2 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación CDG,1,,,False,1 cancelaciones hoy (umbral 50)
+2026-12-26T18:01:19+00:00,Aviación Mundo,1,,,False,788 cancelaciones hoy (umbral 5000)
+2026-12-26T18:01:19+00:00,global,1,,,True,23/25; ['latido']; errores=[]
