@@ -74,13 +74,9 @@ def get(url, max_age=1800):
                 data = compressed.read(12_000_001)
             if len(data) > 12_000_000:
                 raise ValueError("respuesta descomprimida excesiva")
-        try:
-            return data.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            if url.startswith("https://health.aws.amazon.com/"):
-                print("AWS Health encoding", response.headers.get("Content-Encoding"),
-                      response.headers.get("Content-Type"), len(data), data[:4].hex(), exc.start)
-            raise
+        if data.startswith((b"\xfe\xff", b"\xff\xfe")):
+            return data.decode("utf-16")
+        return data.decode("utf-8-sig")
 
 
 def network(code, now):
@@ -239,7 +235,10 @@ def cloud(name, now):
             isinstance(x, dict) for x in incidents
         ):
             raise ValueError("formato AWS")
-        major = bool(incidents)
+        if incidents:
+            print("AWS Health fields", sorted(incidents[0]), len(incidents))
+            raise ValueError("AWS events pending classification")
+        major = False
     else:
         data = json.loads(get(link + "incidents.json"))
         if not isinstance(data, list) or not data:
