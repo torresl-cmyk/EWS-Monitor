@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from pathlib import Path
 import time
-import urllib.parse
+import statistics
 from zoneinfo import ZoneInfo
 
 import ews_alert as bot
@@ -35,61 +35,215 @@ def collect(now):
     return rows
 
 
-def severity(events):
-    sectors = len({r.sector for r in events})
-    return 5 if sectors >= 3 else 4 if sectors == 2 else 3 if sectors else 1
+TITLES = ["SIN DATOS", "NORMAL", "VIGILANCIA", "ALERTA", "ALERTA ALTA", "ALERTA MÁXIMA"]
+COLORS = ["⚪", "🟢", "🟡", "🟠", "🔴", "🟣"]
+CITIES = dict(
+    ATL="Atlanta",
+    JFK="Nueva York (JFK)",
+    ORD="Chicago",
+    LHR="Londres",
+    CDG="París",
+    FRA="Fráncfort",
+    Mundo="Mundial",
+)
+
+
+def severity(rows):
+    sectors = {r.sector for r in rows if r.level >= 3}
+    return (
+        min(5, 2 + len(sectors)) if sectors else max((r.level for r in rows), default=0)
+    )
 
 
 def key(r):
     return r.sector + " " + r.label
 
 
-def message(rows, events, now, start):
-    level = severity(events)
-    lines = [
-        f"{'🟠' if level==3 else '🔴'} EWS GLOBAL · NIVEL {level}/5",
-        local(now) + " ARG",
-        f"Primera detección {local(start)} ARG · {(now-start)//60} min",
-        f"Lecturas disponibles {sum(bool(r.level) for r in rows)}/{len(rows)}",
-        "Señales por umbral. Causa sin confirmar.",
-    ]
-    links = []
-    for sector in ("Internet", "Electricidad", "Aviación", "Nube"):
-        group = [r for r in rows if r.sector == sector]
-        if not group:
-            continue
-        lines.append("\n" + sector.upper())
-        for row in group:
-            if row in events or row.level in (0, 2):
-                lines.append(
-                    ("⚪", "🟢", "🟡", "🔴")[row.level]
-                    + " "
-                    + row.label
-                    + " · "
-                    + row.detail
+def group(r):
+    return (
+        "Jets privados"
+        if r.label == "Jets"
+        else {
+            "Nube": "Infraestructura digital",
+            "Aviación": "Aviación comercial",
+            "Internet": "Internet europeo",
+        }.get(r.sector, r.sector)
+    )
+
+
+def metric(r):
+    if r.sector == "Aviación" and r.label in CITIES:
+        return int(r.detail.split()[0])
+    if r.sector in ("Internet", "Electricidad"):
+        return float(r.detail.split("%")[0].split()[-1])
+    if r.sector == "Nube":
+        return int(r.detail.split()[0])
+
+
+def history(rows, now):
+    # Un valor por día y hora argentina. No comparar totales diarios al cruzar medianoche.
+    here = dt.datetime.fromtimestamp(now, ARG)
+    last = {}
+    daily = {}
+    lookup = {key(r): r for r in rows if r.level and r.label != "Jets"}
+    try:
+        with open(bot.LOG_FILE, encoding="utf8", newline="") as source:
+            for row in csv.reader(source):
+                if len(row) != 7 or row[1] not in lookup:
+                    continue
+                try:
+                    stamp, k, lvl, _, _, _, detail = row
+                    then = dt.datetime.fromisoformat(stamp).astimezone(ARG)
+                    delta = (here - then).total_seconds()
+                    if not 0 < delta <= 31 * 86400:
+                        continue
+                    r = lookup[k]
+                    val = (
+                        metric(Reading(r.sector, r.label, int(lvl), detail))
+                        if int(lvl)
+                        else None
+                    )
+                    if delta <= 5400 and (
+                        r.label not in CITIES or then.date() == here.date()
+                    ):
+                        last[k] = val
+                    days = (here.date() - then.date()).days
+                    if val is not None and 1 <= days <= 30 and then.hour == here.hour:
+                        daily.setdefault(k, {})[days] = val
+                except (ValueError, IndexError, TypeError):
+                    continue
+    except OSError:
+        pass
+    return last, daily
+
+
+def trend(r, last, daily):
+    k = key(r)
+    try:
+        val = metric(r)
+    except (ValueError, IndexError):
+        return ""
+    if val is None:
+        return ""
+    suffix = ""
+    prev = last.get(k)
+    if prev is not None:
+        d = round(val - prev, 1)
+        if r.sector == "Aviación" and d < 0:
+            return ""
+        worse = d < 0 if r.sector in ("Internet", "Electricidad") else d > 0
+        suffix = (
+            " →"
+            if not d
+            else (" ↑" if worse else " ↓")
+            + f"{abs(d):g}"
+            + (" pp" if r.sector in ("Internet", "Electricidad") else "")
+        )
+    values = daily.get(k, {})
+    if len(values) >= 7 and r.level >= 2:
+        suffix += (
+            f" · mediana {len(values)} días {statistics.median(values.values()):g}"
+            + ("%" if r.sector in ("Internet", "Electricidad") else "")
+        )
+    return suffix
+
+
+def priority(r):
+    try:
+        if r.level and r.label in CITIES:
+            return (r.level, metric(r) / (5000 if r.label == "Mundo" else 50))
+    except (ValueError, IndexError):
+        pass
+    return (r.level, 0)
+
+
+def report(rows, now, state, kind, weekly=None, start=None):
+    level = severity(rows)
+    valid = sum(bool(r.level) for r in rows)
+    missing = [key(r) for r in rows if not r.level]
+    pending = set(missing) & set(state.get("active", []))
+    title = TITLES[level]
+    if level == 1 and missing:
+        title = "SIN ALERTAS OBSERVADAS"
+    if pending and level < 3:
+        title = "ALERTA SIN RECONFIRMAR"
+    header = (
+        f"{COLORS[level]} NIVEL {level}/5 · {title}"
+        if level
+        else "⚪ SIN DATOS · ESTADO INDETERMINADO"
+    )
+    if pending and level < 3:
+        header = "⚪ ALERTA SIN RECONFIRMAR"
+    lines = [header, f"EWS GLOBAL · {kind}", local(now) + " ARG"]
+    if start is not None:
+        lines.append(f"Desde {local(start)} ARG · {max(0,(now-start)//60)} min")
+    if pending:
+        lines.append("Pendiente de verificación · " + ", ".join(sorted(pending)))
+    if level >= 3:
+        lines.append("Umbral superado. Causa sin confirmar.")
+    elif level == 2 and not pending:
+        lines.append("Sin umbrales de alerta superados.")
+    last, daily = history(rows, now)
+    groups = {}
+    for r in rows:
+        groups.setdefault(group(r), []).append(r)
+    lines.append("")
+    ordered = sorted(
+        groups.items(), key=lambda pair: max(map(priority, pair[1])), reverse=True
+    )
+    for idx, (name, items) in enumerate(ordered, 1):
+        items.sort(key=priority, reverse=True)
+        top = items[0].level
+        prefix = f"{COLORS[top]} {idx}. {name}"
+        if not top:
+            lines.append(prefix + " · sin datos")
+        elif top == 1:
+            normal = sum(bool(r.level) for r in items)
+            lines.append(
+                prefix
+                + (
+                    " · sin eventos recientes"
+                    if name == "Jets privados"
+                    else f" · {normal}/{len(items)} sin alertas"
                 )
-        normal = [r.label for r in group if r.level == 1]
-        if normal:
-            lines.append("Sin umbral de aviso · " + ", ".join(normal))
-        for r in events:
-            if r.sector == sector:
-                links.extend(r.links)
-    if any(r.sector == "Electricidad" for r in events):
-        lines.append("Una baja de demanda por sí sola no confirma un apagón.")
-    lines.append("\nVERIFICAR · enlaces de consulta")
-    lines.extend(list(dict.fromkeys(links))[:10])
-    terms = {
-        "Internet": "internet outage Europe",
-        "Nube": "cloud service outage",
-        "Aviación": "flight disruptions",
-        "Electricidad": "electricity grid disruption",
-    }
-    q = " OR ".join(dict.fromkeys(terms[r.sector] for r in events))
-    lines += [
-        "https://www.reuters.com/world/ · https://apnews.com/",
-        "https://news.google.com/search?q=" + urllib.parse.quote("(" + q + ") when:1h"),
-        "Consulta prevista cada 15 min",
-    ]
+            )
+        else:
+            lines.append(prefix)
+            watch = [
+                r for r in items if r.level >= 2 or (r.label == "Mundo" and r.level)
+            ]
+            for r in watch[:4]:
+                if r.label in CITIES:
+                    desc = f"{CITIES[r.label]} · {r.detail.split()[0]} cancelaciones (umbral {5000 if r.label=='Mundo' else 50})"
+                else:
+                    desc = r.label + " · " + r.detail
+                lines.append(desc + trend(r, last, daily))
+            if len(watch) > 4:
+                lines.append(f"+ {len(watch)-4} indicadores")
+    if any(" ↑" in l or " ↓" in l or " →" in l for l in lines):
+        lines.append("↑ empeora · ↓ mejora · → igual al control anterior")
+    lines.append("")
+    if weekly is not None:
+        lines.append(f"Avisos de nivel 3 o más en 7 días · {weekly}")
+    lines.append(f"Cobertura · {valid}/{len(rows)} ({valid/max(len(rows),1):.0%})")
+    if missing:
+        lines.append(
+            "Sin datos · "
+            + ", ".join(missing[:4])
+            + (f" y {len(missing)-4} más" if len(missing) > 4 else "")
+        )
+    if level >= 3:
+        lines.append("Verificá alcance y evolución en las fuentes.")
+        if any(r.sector == "Electricidad" and r.level >= 3 for r in rows):
+            lines.append("Una baja de demanda por sí sola no confirma un apagón.")
+        links = list(
+            dict.fromkeys(link for r in rows if r.level >= 3 for link in r.links)
+        )
+        lines += links[:6] + ["https://www.reuters.com/world/ · https://apnews.com/"]
+    elif pending or valid < 0.8 * len(rows) or not valid:
+        lines.append("Cobertura insuficiente. Consultá las fuentes afectadas.")
+    else:
+        lines.append("Seguimiento habitual. Sin acción inmediata.")
     return "\n".join(lines)[:3950]
 
 
@@ -129,7 +283,7 @@ def analyze(rows, state, now, heartbeat, send):
         errors.append(kind)
         return False
 
-    level = severity(events)
+    level = severity(rows)
     new_jet = any(r.guid and r.guid != state.get("last_rss_guid") for r in events)
     if events and (
         current - old
@@ -138,7 +292,7 @@ def analyze(rows, state, now, heartbeat, send):
         or (level >= 4 and now - state.get("sent", 0) >= 3600)
     ):
         start = state.get("started", now) if old & (current | kept) else now
-        if emit("alerta", message(rows, events, now, start)):
+        if emit("alerta", report(rows, now, state, "ALERTA", start=start)):
             state.update(
                 active=sorted(current | kept), started=start, sent=now, level=level
             )
@@ -153,39 +307,40 @@ def analyze(rows, state, now, heartbeat, send):
             + f"\nSin umbral activo tras {(now-state['started'])//60} min. "
             + f"Lecturas sin datos: {len(missing)}.",
         ):
-            state.update(active=[], level=1)
+            state.update(active=[], level=level)
     elif old:
         state.update(active=sorted(current | kept), level=level)
-    down = {k for k, v in issues.items() if v >= 3}
+    if not errors:
+        state["level"] = level
+    down = {k for k, v in issues.items() if v >= 3 and k in missing}
     reported = set(state.get("reported", []))
-    if down - reported:
+    major_gap = bool(down) and (
+        len(down) > 0.2 * len(rows)
+        or any(
+            all(key(r) in down for r in rows if r.sector == sector)
+            for sector in {r.sector for r in rows}
+        )
+    )
+    if major_gap and not reported:
         if emit(
             "técnico",
-            "⚪ EWS GLOBAL · Sin datos en tres o más controles consecutivos\n"
+            f"⚪ EWS GLOBAL · COBERTURA REDUCIDA\n{local(now)} ARG · {len(rows)-len(missing)}/{len(rows)} lecturas\nSin datos en 3 controles o más · "
             + ", ".join(sorted(down))
-            + "\nCobertura parcial. Revisar GitHub Actions.",
+            + "\nEsto no confirma una interrupción del servicio.",
         ):
             state["reported"] = sorted(down)
-    elif reported and not down:
+    elif reported and not major_gap and not reported.intersection(missing):
         if emit(
             "recuperación",
-            "✅ EWS GLOBAL · Fuentes recuperadas\n" + ", ".join(sorted(reported)),
+            f"✅ EWS GLOBAL · Cobertura recuperada\n{local(now)} ARG · {len(rows)-len(missing)}/{len(rows)} lecturas",
         ):
             state["reported"] = []
-    else:
-        state["reported"] = sorted(reported & down)
     weekly = [t for t in state.get("alerts_7d", []) if t >= now - 604800]
     if "alerta" in delivered:
         weekly.append(now)
     state["alerts_7d"] = weekly
     if heartbeat:
-        emit(
-            "latido",
-            f"💓 EWS GLOBAL · {local(now)} ARG\nLecturas {len(rows)-len(missing)}/{len(rows)}"
-            + f" · cada 15 min\nAvisos de anomalía en 7 días: {len(weekly)}"
-            + "\nSin datos: "
-            + (", ".join(sorted(missing)) or "ninguna fuente"),
-        )
+        emit("latido", report(rows, now, state, "INFORME SEMANAL", len(weekly)))
     return delivered, errors
 
 
@@ -207,6 +362,16 @@ def main():
     rows = collect(now)
     valid = sum(bool(r.level) for r in rows)
     print(f"Lecturas válidas: {valid}/{len(rows)}")
+    if bot.HEARTBEAT or bot.DRY_RUN:
+        count = sum(t >= now - 604800 for t in state.get("alerts_7d", []))
+        preview = report(rows, now, state, "PRUEBA · INFORME SEMANAL", count)
+        print(preview)
+        if bot.DRY_RUN:
+            return int(not valid)
+        if not valid or not bot.send_telegram(preview):
+            return 1
+        print("Telegram confirmó el informe de prueba")
+        return 0
     delivered, errors = analyze(rows, state, now, heartbeat, bot.send_telegram)
     if not bot.DRY_RUN:
         if weekly and "latido" in delivered:
@@ -236,7 +401,7 @@ def main():
                 [
                     stamp,
                     "global",
-                    severity([r for r in rows if r.level >= 3]) if valid else 0,
+                    severity(rows),
                     "",
                     "",
                     bool(delivered),
