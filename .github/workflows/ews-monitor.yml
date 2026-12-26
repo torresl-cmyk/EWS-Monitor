@@ -39,6 +39,13 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest -v test_ews_signals test_global
       - run: python ews_global.py --dry-run
+      - name: Informe de prueba autorizado
+        if: github.run_attempt == '1' && github.event.before == '79a4b142398b48877adabd34cb047041bcb637c6' && github.event.head_commit.message == 'Send requested one-time Telegram report preview 26 Dec 2026'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EWS_HEARTBEAT: '1'
+        run: python ews_global.py
 
   check:
     if: github.event_name != 'push'
