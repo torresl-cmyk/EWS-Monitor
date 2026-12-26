@@ -22,9 +22,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -40,9 +43,51 @@ jobs:
 
       - name: Persistir estado e historico
         run: |
-          git config user.name  "ews-bot"
+          set -euo pipefail
+          git config user.name "ews-bot"
           git config user.email "ews-bot@users.noreply.github.com"
-          git add ews_log.csv 2>/dev/null || true
-          git add ews_state.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "ews: update state/log"
-          git push
+          branch=$(git symbolic-ref --short HEAD)
+          base=$(git rev-parse HEAD)
+          git add -- ews_log.csv
+          if [[ -f ews_state.json ]]; then git add -- ews_state.json; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "ews: update state/log"
+          local_commit=$(git rev-parse HEAD)
+
+          for attempt in 1 2 3 4; do
+            if git push origin "HEAD:refs/heads/$branch"; then exit 0; fi
+            if [[ $attempt == 4 ]]; then exit 1; fi
+            sleep "$attempt"
+            git fetch --no-tags origin "refs/heads/$branch"
+            remote=$(git rev-parse FETCH_HEAD)
+            if git merge-base --is-ancestor HEAD "$remote"; then exit 0; fi
+            git merge-base --is-ancestor "$base" "$remote" || exit 1
+            git switch --detach "$remote"
+            # Reaplicar solo las filas de esta consulta. No repetir el envio a Telegram.
+            python - "$base" "$local_commit" <<'PY'
+          import subprocess, sys
+          from pathlib import Path
+
+          def read(rev, path):
+              if not subprocess.check_output(["git", "ls-tree", rev, "--", path]):
+                  return b""
+              return subprocess.check_output(["git", "show", rev + ":" + path])
+
+          for path in ("ews_log.csv", "ews_state.json"):
+              base, local, current = (read(r, path) for r in (*sys.argv[1:], "HEAD"))
+              if local == base or local == current:
+                  continue
+              if current == base:
+                  merged = local
+              elif path == "ews_log.csv" and local.startswith(base) and current.startswith(base):
+                  if not current.endswith(b"\n"):
+                      sys.exit("Histórico remoto incompleto")
+                  merged = current + (local[len(base):] if base else local.partition(b"\n")[2])
+              else:
+                  sys.exit("Conflicto en " + path + ". Se conserva la versión remota.")
+              Path(path).write_bytes(merged)
+              subprocess.run(["git", "add", "--", path], check=True)
+          PY
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "ews: update state/log"
+          done
