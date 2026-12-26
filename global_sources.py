@@ -235,11 +235,16 @@ def cloud(name, now):
             isinstance(x, dict) for x in incidents
         ):
             raise ValueError("formato AWS")
-        if incidents:
-            for item in incidents[:6]:
-                print("AWS Health", item.get("status"), item.get("date"), item.get("service"), str(item.get("summary"))[:95],str(item.get("event_log"))[:110])
-            raise ValueError("AWS events pending classification")
-        major = False
+        starts = [int(item["date"]) for item in incidents]
+        if any(ts <= 0 or ts > now + 300 for ts in starts):
+            raise ValueError("fecha AWS")
+        major = any(now - ts < 86400 for ts in starts)
+        return Reading(
+            "Nube", name, 3 if major else 2 if incidents else 1,
+            f"{len(incidents)} avisos vigentes, "
+            f"{sum(now - ts < 86400 for ts in starts)} iniciados en 24 h",
+            (link,),
+        )
     else:
         data = json.loads(get(link + "incidents.json"))
         if not isinstance(data, list) or not data:
