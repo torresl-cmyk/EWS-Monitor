@@ -9484,3 +9484,15 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-26T14:46:47+00:00,Vuelos AEP,,,,False,0 cancelaciones acumuladas hoy según FlightAware
 2026-12-26T14:46:47+00:00,Vuelos EZE,,,,False,0 cancelaciones acumuladas hoy según FlightAware
 2026-12-26T14:46:47+00:00,Vuelos Mundo,,,,False,635 cancelaciones acumuladas hoy según FlightAware
+2026-12-26T15:01:11+00:00,rss,5,,,False,emergency level 5!
+2026-12-26T15:01:12+00:00,Luz AMBA,,,,False,"3602 usuarios sin luz (Edenor 51, Edesur 3551)"
+2026-12-26T15:01:13+00:00,Internet AR,,,,False,Variación de redes que responden a IODA: -0.1% vs mediana semanal
+2026-12-26T15:01:13+00:00,Internet BR,,,,False,Variación de redes que responden a IODA: -0.5% vs mediana semanal
+2026-12-26T15:01:13+00:00,Internet CL,,,,False,Variación de redes que responden a IODA: -0.6% vs mediana semanal
+2026-12-26T15:01:13+00:00,Internet UY,,,,False,Variación de redes que responden a IODA: -1.0% vs mediana semanal
+2026-12-26T15:01:13+00:00,Internet US,,,,False,Variación de redes que responden a IODA: -0.2% vs mediana semanal
+2026-12-26T15:01:14+00:00,Internet DE,,,,False,Variación de redes que responden a IODA: +0.0% vs mediana semanal
+2026-12-26T15:01:14+00:00,Internet TW,,,,False,Variación de redes que responden a IODA: +0.2% vs mediana semanal
+2026-12-26T15:01:14+00:00,Vuelos AEP,,,,False,0 cancelaciones acumuladas hoy según FlightAware
+2026-12-26T15:01:14+00:00,Vuelos EZE,,,,False,0 cancelaciones acumuladas hoy según FlightAware
+2026-12-26T15:01:14+00:00,Vuelos Mundo,,,,False,643 cancelaciones acumuladas hoy según FlightAware
