@@ -236,7 +236,8 @@ def cloud(name, now):
         ):
             raise ValueError("formato AWS")
         if incidents:
-            print("AWS Health fields", sorted(incidents[0]), len(incidents))
+            for item in incidents[:6]:
+                print("AWS Health", item.get("status"), item.get("date"), item.get("service"), str(item.get("summary"))[:95],str(item.get("event_log"))[:110])
             raise ValueError("AWS events pending classification")
         major = False
     else:
