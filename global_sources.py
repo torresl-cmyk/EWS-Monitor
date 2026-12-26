@@ -59,7 +59,7 @@ class Reading:
 
 def get(url, max_age=1800):
     req = urllib.request.Request(
-        url, headers={"User-Agent": UA, "Accept-Language": "en"}
+        url, headers={"User-Agent": UA, "Accept-Language": "en", "Accept-Encoding": "gzip"}
     )
     with urllib.request.urlopen(req, timeout=12) as response:
         date = email.utils.parsedate_to_datetime(response.headers["Date"])
@@ -74,7 +74,13 @@ def get(url, max_age=1800):
                 data = compressed.read(12_000_001)
             if len(data) > 12_000_000:
                 raise ValueError("respuesta descomprimida excesiva")
-        return data.decode("utf-8-sig")
+        try:
+            return data.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            if url.startswith("https://health.aws.amazon.com/"):
+                print("AWS Health encoding", response.headers.get("Content-Encoding"),
+                      response.headers.get("Content-Type"), len(data), data[:4].hex(), exc.start)
+            raise
 
 
 def network(code, now):
