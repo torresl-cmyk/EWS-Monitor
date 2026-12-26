@@ -85,14 +85,14 @@ def connectivity(cc, now):
     return internet(json.loads(get(IODA + cc + query)), cc, now)
 
 
-def cancellations(page, airport):
+def cancellations(page, airport, airports=FLIGHTS):
     query = re.search(r'var cancelledQuery\s*=\s*(\{[^;]+\})\s*;', page)
     if not query:
         raise ValueError("falta identificación del panel")
     params = json.loads(query[1])
-    if params.get("airportFilter") != FLIGHTS[airport] or params.get("timePeriod") != "today":
+    if params.get("airportFilter") != airports[airport] or params.get("timePeriod") != "today":
         raise ValueError("aeropuerto o fecha incorrecta")
-    suffix = r" at [^:<]+" if FLIGHTS[airport] else ""
+    suffix = r" at [^:<]+" if airports[airport] else ""
     match = re.search(r"<h3>Total cancellations today" + suffix +
                       r":\s*([0-9][0-9,]*)\s*</h3>", html.unescape(page), re.I)
     if not match:
