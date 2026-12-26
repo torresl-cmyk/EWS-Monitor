@@ -22,7 +22,7 @@ class Global(unittest.TestCase):
 
         response = MagicMock()
         response.headers = {"Date": email.utils.formatdate(usegmt=True)}
-        response.read.return_value = gzip.compress(b"[]")
+        response.read.return_value = gzip.compress("[]".encode("utf-16"))
         with patch("urllib.request.urlopen") as request:
             request.return_value.__enter__.return_value = response
             self.assertEqual(gs.cloud("AWS", NOW).level, 1)
