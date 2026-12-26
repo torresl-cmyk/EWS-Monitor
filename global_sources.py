@@ -1,5 +1,7 @@
 """Lecturas públicas para EWS Global. Fallas o datos viejos nunca equivalen a cero."""
 
+import gzip
+import io
 import csv
 import datetime as dt
 import email.utils
@@ -67,6 +69,11 @@ def get(url, max_age=1800):
         data = response.read(12_000_001)
         if len(data) > 12_000_000:
             raise ValueError("respuesta excesiva")
+        if data.startswith(b"\x1f\x8b"):
+            with gzip.GzipFile(fileobj=io.BytesIO(data)) as compressed:
+                data = compressed.read(12_000_001)
+            if len(data) > 12_000_000:
+                raise ValueError("respuesta descomprimida excesiva")
         return data.decode("utf-8-sig")
 
 
