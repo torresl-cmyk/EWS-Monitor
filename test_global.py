@@ -115,3 +115,47 @@ class Global(unittest.TestCase):
         ):
             self.assertEqual(g.main(), 0)
             fetch.assert_not_called()
+
+
+class ReportTests(unittest.TestCase):
+    def test_ranking(self):
+        watch = R("Aviación", "ATL", 2, "49 cancelaciones hoy (umbral 50)")
+        with patch.object(g, "history", return_value=({"Aviación ATL": 47}, {})):
+            body = g.report(
+                [OK, watch, R("Nube", "AWS", 0, "sin datos")], NOW, {}, "PRUEBA", 0
+            )
+        self.assertIn("NIVEL 2/5", body)
+        self.assertIn("1. Aviación", body)
+        self.assertIn("↑2", body)
+        self.assertIn("2/3 (67%)", body)
+        self.assertIn("Sin datos · Nube AWS", body)
+        self.assertEqual(g.severity([watch, NET]), 3)
+        self.assertEqual(g.severity([GAP]), 0)
+        self.assertEqual(g.severity([OK]), 1)
+        self.assertEqual(g.severity([watch, OK]), 2)
+
+    def test_small_gap_quiet(self):
+        state = {}
+        send = Mock()
+        for i in range(4):
+            g.analyze(
+                [GAP] + [R("Internet", str(n), 1, "ok") for n in range(7)],
+                state,
+                NOW + i * 900,
+                False,
+                send,
+            )
+        send.assert_not_called()
+
+    def test_preview_once(self):
+        with patch.object(g.bot, "HEARTBEAT", True), patch.object(
+            g.bot, "DRY_RUN", False
+        ), patch.object(g, "collect", return_value=[NET]), patch.object(
+            g.bot, "send_telegram", return_value=True
+        ) as send, patch.object(
+            g.Path, "write_text"
+        ) as write:
+            self.assertEqual(g.main(), 0)
+            send.assert_called_once()
+            self.assertIn("PRUEBA", send.call_args.args[0])
+            write.assert_not_called()
