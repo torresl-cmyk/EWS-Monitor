@@ -4,7 +4,7 @@
   "failures": {},
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798320659,
+  "last_poll": 1798322475,
   "heartbeat_date": "2026-12-26",
   "level": 1,
   "cloud_state": {
@@ -25,6 +25,12 @@
     "Azure": {},
     "Google Cloud": {},
     "Cloudflare": {
+      "51k7cxbjprwx": {
+        "power": 0,
+        "areas": [],
+        "multi": false,
+        "since": 1798322096
+      },
       "qknwl1v68721": {
         "power": 0,
         "areas": [],
