@@ -35,7 +35,7 @@ def collect(now):
     return rows
 
 
-TITLES = ["SIN DATOS", "NORMAL", "VIGILANCIA", "ALERTA", "ALERTA ALTA", "ALERTA MÁXIMA"]
+TITLES = ["SIN DATOS", "NORMAL", "VIGILANCIA", "ALERTA", "GRAVE", "EXTREMO"]
 COLORS = ["⚪", "🟢", "🟡", "🟠", "🔴", "🟣"]
 CITIES = dict(
     ATL="Atlanta",
@@ -50,9 +50,8 @@ CITIES = dict(
 
 def severity(rows):
     sectors = {r.sector for r in rows if r.level >= 3}
-    return (
-        min(5, 2 + len(sectors)) if sectors else max((r.level for r in rows), default=0)
-    )
+    peak = max((r.level for r in rows), default=0)
+    return max(peak, min(5, 2 + len(sectors))) if sectors else peak
 
 
 def key(r):
@@ -73,7 +72,11 @@ def group(r):
 
 def metric(r):
     if r.sector == "Aviación" and r.label in CITIES:
-        return int(r.detail.split()[0])
+        if r.label == "Mundo":
+            return None
+        if not r.detail.startswith("salidas "):
+            raise ValueError("sin tasa comparable")
+        return max(float(v[:-1]) for v in r.detail.split() if v.endswith("%"))
     if r.sector in ("Internet", "Electricidad"):
         return float(r.detail.split("%")[0].split()[-1])
     if r.sector == "Nube":
@@ -129,21 +132,20 @@ def trend(r, last, daily):
     prev = last.get(k)
     if prev is not None:
         d = round(val - prev, 1)
-        if r.sector == "Aviación" and d < 0:
-            return ""
+
         worse = d < 0 if r.sector in ("Internet", "Electricidad") else d > 0
         suffix = (
             " →"
             if not d
             else (" ↑" if worse else " ↓")
             + f"{abs(d):g}"
-            + (" pp" if r.sector in ("Internet", "Electricidad") else "")
+            + (" pp" if r.sector in ("Internet", "Electricidad", "Aviación") else "")
         )
     values = daily.get(k, {})
     if len(values) >= 7 and r.level >= 2:
         suffix += (
             f" · mediana {len(values)} días {statistics.median(values.values()):g}"
-            + ("%" if r.sector in ("Internet", "Electricidad") else "")
+            + ("%" if r.sector in ("Internet", "Electricidad", "Aviación") else "")
         )
     return suffix
 
@@ -151,7 +153,7 @@ def trend(r, last, daily):
 def priority(r):
     try:
         if r.level and r.label in CITIES:
-            return (r.level, metric(r) / (5000 if r.label == "Mundo" else 50))
+            return (r.level, metric(r) if r.label != "Mundo" else -1)
     except (ValueError, IndexError):
         pass
     return (r.level, 0)
@@ -195,6 +197,19 @@ def report(rows, now, state, kind, weekly=None, start=None):
         items.sort(key=priority, reverse=True)
         top = items[0].level
         prefix = f"{COLORS[top]} {idx}. {name}"
+        if name == "Aviación comercial":
+            airports = [r for r in items if r.label != "Mundo" and r.level]
+            lines.append(
+                prefix if airports else "⚪ Aviación comercial · sin porcentajes"
+            )
+            for r in airports[: max(2, sum(r.level >= 2 for r in airports))]:
+                lines.append(f"{CITIES[r.label]} · {r.detail}" + trend(r, last, daily))
+            if airports:
+                lines.append("Mayor tasa · alerta >25% · grave >40% · extremo >50%")
+            for r in items:
+                if r.label == "Mundo" and r.level:
+                    lines.append(r.detail)
+            continue
         if not top:
             lines.append(prefix + " · sin datos")
         elif top == 1:
@@ -209,14 +224,9 @@ def report(rows, now, state, kind, weekly=None, start=None):
             )
         else:
             lines.append(prefix)
-            watch = [
-                r for r in items if r.level >= 2 or (r.label == "Mundo" and r.level)
-            ]
+            watch = [r for r in items if r.level >= 2]
             for r in watch[:4]:
-                if r.label in CITIES:
-                    desc = f"{CITIES[r.label]} · {r.detail.split()[0]} cancelaciones (umbral {5000 if r.label=='Mundo' else 50})"
-                else:
-                    desc = r.label + " · " + r.detail
+                desc = r.label + " · " + r.detail
                 lines.append(desc + trend(r, last, daily))
             if len(watch) > 4:
                 lines.append(f"+ {len(watch)-4} indicadores")
