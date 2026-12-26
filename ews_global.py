@@ -10,7 +10,7 @@ import statistics
 from zoneinfo import ZoneInfo
 
 import ews_alert as bot
-from global_sources import Reading, sources
+from global_sources import Reading, sources, correlate_cloud
 
 ARG = ZoneInfo("America/Argentina/Buenos_Aires")
 
@@ -19,10 +19,12 @@ def local(ts):
     return dt.datetime.fromtimestamp(ts, ARG).strftime("%d/%m %H:%M")
 
 
-def collect(now):
+def collect(now, prior=None):
     rows = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-        jobs = [(sector, name, pool.submit(fn, now)) for sector, name, fn in sources()]
+        jobs = [
+            (sector, name, pool.submit(fn, now)) for sector, name, fn in sources(prior)
+        ]
         for sector, name, job in jobs:
             try:
                 row = job.result()
@@ -32,6 +34,7 @@ def collect(now):
                 row = Reading(sector, name, 0, "sin datos")
             rows.append(row)
             print(f"{sector} {name}: {row.detail}")
+    correlate_cloud(rows)
     return rows
 
 
@@ -62,7 +65,7 @@ def group(r):
         "Jets privados"
         if r.label == "Jets"
         else {
-            "Nube": "Infraestructura digital",
+            "Nube": "Infraestructura digital (EE.UU. y Europa)",
             "Aviación": "Aviación comercial",
             "Internet": "Internet europeo",
         }.get(r.sector, r.sector)
@@ -77,6 +80,8 @@ def metric(r):
     if r.sector in ("Internet", "Electricidad"):
         return float(r.detail.split("%")[0].split()[-1])
     if r.sector == "Nube":
+        if "avisos relevantes" not in r.detail:
+            return None
         return int(r.detail.split()[0])
 
 
@@ -363,7 +368,7 @@ def main():
     if not bot.DRY_RUN and not heartbeat and now - state.get("last_poll", 0) < 600:
         print("Consulta reciente, se omite disparador duplicado")
         return 0
-    rows = collect(now)
+    rows = collect(now, state.get("cloud_state"))
     valid = sum(bool(r.level) for r in rows)
     print(f"Lecturas válidas: {valid}/{len(rows)}")
     if bot.HEARTBEAT or bot.DRY_RUN:
@@ -376,6 +381,10 @@ def main():
             return 1
         print("Telegram confirmó el informe de prueba")
         return 0
+    prior = state.setdefault("cloud_state", {})
+    for row in rows:
+        if row.cloud_state is not None:
+            prior[row.label] = row.cloud_state
     delivered, errors = analyze(rows, state, now, heartbeat, bot.send_telegram)
     if not bot.DRY_RUN:
         if weekly and "latido" in delivered:

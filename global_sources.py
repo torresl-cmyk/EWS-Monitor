@@ -53,6 +53,8 @@ class Reading:
     detail: str
     links: tuple = ()
     guid: str = ""
+    cloud_state: dict | None = None
+    critical: bool = False
 
 
 def get(url, max_age=1800):
@@ -235,70 +237,258 @@ def flight(code, now):
     )
 
 
-def cloud(name, now):
+# Use explicit region codes first. A region in a recovery suggestion is not evidence
+# of impact there. Do not interpret the English pronoun "us" as a country.
+REGION = re.compile(
+    r"\b(?:us|eu|europe|me|ap|sa|ca|af|asia|australia|northamerica|southamerica|il|mx|cn|africa|middleeast)-[a-z]+(?:-[a-z]+)*-?\d+\b",
+    re.I,
+)
+LOCATIONS = {
+    "EE.UU.": r"United States|USA|U\.S(?:\.A)?|East US(?: 2)?|West US(?: [23])?|(?:North |South |West )?Central US|US (?:East|West)|Virginia|California|Ohio|Oregon|Texas|Iowa|New York|Atlanta|Chicago|Seattle|Los Angeles|Dallas|Miami|Ashburn|San Jose|SFO|IAD|LAX|ORD|EWR|DFW|JFK|SEA|ATL",
+    "Europa": r"Europe(?:an)?|UK|United Kingdom|England|Britain|Ireland|Dublin|London|Frankfurt|Germany|France|Paris|Spain|Madrid|Amsterdam|Netherlands|Poland|Warsaw|Italy|Milan|Sweden|Stockholm|Switzerland|Zurich|Norway|Finland|Belgium|Denmark|Austria|Portugal|LHR|FRA|CDG|AMS|MAD|DUB|WAW|MXP|ZRH",
+}
+OUTSIDE = r"Middle East|Bahrain|UAE|United Arab Emirates|Asia|Pacific|Canada|Australia|Singapore|South America|South Africa|Brazil|Japan|China|India|Africa|Mexico|Hong Kong|Korea|Indonesia|Taiwan|Malaysia|New Zealand|South America|Argentina|Chile|Dubai|Tokyo|Sydney|Toronto|Mumbai|APAC|LATAM"
+
+
+def region_scope(location, headline):
+    text = location or headline
+    codes = set(c.lower() for c in REGION.findall(text))
+    areas = {c for c in codes if c.startswith(("us-", "eu-", "europe-"))}
+    world = bool(
+        re.search(
+            r"\b(global(?:ly)?|worldwide|all regions)\b",
+            headline if not location else location,
+            re.I,
+        )
+    )
+    if world:
+        return {"global"}, True
+    if not codes:
+        for zone, pat in LOCATIONS.items():
+            if re.search(r"\b(?:" + pat + r")\b", text, re.I) or (
+                zone == "EE.UU." and re.search(r"\bUS\b", text)
+            ):
+                areas.add(zone)
+    named = set(
+        re.findall(
+            r"\b(?:(?:north |south |west )?central us|east us(?: 2)?|west us(?: [23])?|north europe|west europe|uk south|uk west|france central|germany west central|sweden central|switzerland north|paris|frankfurt|london|dublin|amsterdam|new york|chicago|ashburn|los angeles)\b",
+            text.lower(),
+        )
+    )
+    outside = bool(codes or re.search(r"\b(?:" + OUTSIDE + r")\b", text, re.I))
+    if not areas and not outside:
+        if location:
+            return region_scope("", headline)
+        return None, False
+    several = (
+        len(named) > 1
+        or len(areas) > 1
+        or bool(
+            re.search(
+                r"\b(multiple regions|multi[- ]region(?:al)?|several regions|across (?:Europe|the US))\b",
+                headline,
+                re.I,
+            )
+        )
+    )
+    return areas, several
+
+
+def timestamp(value):
+    if isinstance(value, (int, float)) or str(value).isdigit():
+        return int(value)
+    t = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if not t.tzinfo:
+        raise ValueError("fecha sin zona")
+    return int(t.timestamp())
+
+
+def notices(name):
     link = CLOUD[name]
     if name == "Cloudflare":
-        incidents = json.loads(get(link + "api/v2/incidents/unresolved.json"))[
-            "incidents"
-        ]
-        major = any(i["impact"] in ("critical", "major") for i in incidents)
-    elif name == "Azure":
-        root = ET.fromstring(get(link + "feed/"))
-        if root.findtext("./channel/title") != "Azure Status":
-            raise ValueError("formato Azure")
-        incidents = [
-            i
-            for i in root.findall("./channel/item")
-            if 0
-            <= now
-            - email.utils.parsedate_to_datetime(i.findtext("pubDate")).timestamp()
-            < 86400
-            and not (i.findtext("title") or "")
-            .lower()
-            .startswith(("resolved", "mitigated", "post incident"))
-        ]
-        major = bool(incidents)
+        data = json.loads(get(link + "api/v2/incidents/unresolved.json"))["incidents"]
+        if not isinstance(data, list):
+            raise ValueError("formato Cloudflare")
+        for i in data:
+            if i.get("resolved_at") or i.get("status") in ("resolved", "postmortem"):
+                continue
+            power = {"none": 0, "minor": 0, "major": 1, "critical": 2}[i["impact"]]
+            if not power and not i.get("id"):
+                continue
+            places = " ".join(c["name"] for c in i.get("components", []))
+            title = i["name"]
+            if region_scope(places, "")[0] is None:
+                places = ""
+            yield i["id"], timestamp(i["created_at"]), power, places, title
     elif name == "AWS":
-        incidents = json.loads(
-            get("https://health.aws.amazon.com/public/currentevents")
-        )
-        if not isinstance(incidents, list) or not all(
-            isinstance(x, dict) for x in incidents
-        ):
+        data = json.loads(get("https://health.aws.amazon.com/public/currentevents"))
+        if not isinstance(data, list):
             raise ValueError("formato AWS")
-        starts = [int(item["date"]) for item in incidents]
-        if any(ts <= 0 or ts > now + 300 for ts in starts):
-            raise ValueError("fecha AWS")
-        major = any(now - ts < 86400 for ts in starts)
-        return Reading(
-            "Nube",
-            name,
-            3 if major else 2 if incidents else 1,
-            f"{len(incidents)} avisos vigentes, "
-            f"{sum(now - ts < 86400 for ts in starts)} iniciados en 24 h",
-            (link,),
-        )
-    else:
+        for i in data:
+            title = i["summary"]
+            if str(i.get("status")).lower() in (
+                "resolved",
+                "closed",
+                "minor",
+                "informational",
+            ) or re.match("resolved", title, re.I):
+                continue
+            place = " ".join(
+                str(i.get(k) or "") for k in ("region_name", "service", "arn")
+            )
+            if region_scope(place, "")[0] is None:
+                place = ""
+            power = (
+                2
+                if str(i.get("status")) in ("3", "critical")
+                or re.search(
+                    "unavailable|disruption|outage|region availability", title, re.I
+                )
+                else 1
+            )
+            yield i.get("arn") or str(i.get("service")) + str(i["date"]), timestamp(
+                i["date"]
+            ), power, place, title
+    elif name == "Google Cloud":
         data = json.loads(get(link + "incidents.json"))
         if not isinstance(data, list) or not data:
             raise ValueError("formato Google")
-        incidents = [
-            i
-            for i in data
-            if i.get("begin") and not i.get("end") and i.get("status") != "RESOLVED"
-        ]
-        major = any(
-            i.get("severity") == "high" or i.get("status") == "SERVICE_OUTAGE"
-            for i in incidents
+        for i in data:
+            latest = i.get("most_recent_update") or {}
+            status = latest.get("status") or i.get("status")
+            if i.get("end") or status in ("RESOLVED", "AVAILABLE"):
+                continue
+            if not i.get("begin"):
+                raise ValueError("aviso Google sin fecha")
+            power = (
+                2
+                if status == "SERVICE_OUTAGE"
+                else int(
+                    i.get("severity") in ("high", "medium")
+                    or status == "SERVICE_DISRUPTION"
+                )
+            )
+            if not power and not i.get("id"):
+                continue
+            places = (
+                latest.get("affected_locations")
+                or i.get("currently_affected_locations")
+                or i.get("affected_locations")
+                or []
+            )
+            place = " ".join(
+                (
+                    str(p.get("id") or p.get("title") or "")
+                    if isinstance(p, dict)
+                    else str(p)
+                )
+                for p in places
+            )
+            yield i["id"], timestamp(i["begin"]), power, place, i.get(
+                "external_desc"
+            ) or i.get("description", "")
+    else:
+        root = ET.fromstring(get(link + "feed/"))
+        if root.findtext("./channel/title") != "Azure Status":
+            raise ValueError("formato Azure")
+        for i in root.findall("./channel/item"):
+            title = i.findtext("title") or ""
+            if re.match(
+                r"\s*\[?(resolved|mitigated|post incident|post-incident|pir\b|maintenance)",
+                title,
+                re.I,
+            ):
+                continue
+            start = int(
+                email.utils.parsedate_to_datetime(i.findtext("pubDate")).timestamp()
+            )
+            power = (
+                2
+                if re.search(
+                    r"outage|unavailab|critical|service interruption", title, re.I
+                )
+                else 1
+            )
+            desc = re.sub(r"<[^>]*>", " ", i.findtext("description") or "")
+            where = title if region_scope("", title)[0] is not None else desc[:450]
+            yield i.findtext("guid") or title, start, power, where, title
+
+
+def cloud(name, now, previous=None):
+    previous = previous or {}
+    seen = {}
+    active = []
+    unknown = False
+    for identity, start, power, places, title in notices(name):
+        if not identity or start <= 0 or start > now + 300:
+            raise ValueError("aviso inválido")
+        areas, multi = region_scope(places, title)
+        if areas is None:
+            unknown = unknown or bool(power)
+            areas = set()
+        old = previous.get(identity)
+        since = old["since"] if old else start
+        if old and (
+            power > old["power"]
+            or areas - set(old["areas"])
+            or (multi and not old["multi"])
+        ):
+            since = now
+        seen[identity] = dict(
+            power=power, areas=sorted(areas), multi=multi, since=since
+        )
+        if not areas or not power:
+            continue
+        if now - since >= 86400 and not (multi and power == 2):
+            continue
+        active.append((power, multi, areas))
+    level = (
+        3
+        if any(p == 2 and m for p, m, _ in active)
+        else 2 if active else 0 if unknown else 1
+    )
+    if active:
+        zones = set().union(*(a for _, _, a in active))
+        region = (
+            "global"
+            if "global" in zones
+            else " y ".join(
+                sorted(
+                    {
+                        (
+                            "EE.UU."
+                            if a.startswith("us-")
+                            else "Europa" if a.startswith(("eu-", "europe-")) else a
+                        )
+                        for a in zones
+                    }
+                )
+            )
+        )
+        detail = f"{len(active)} avisos relevantes · {region}"
+    else:
+        detail = (
+            "sin datos de ubicación"
+            if unknown
+            else "0 avisos relevantes en EE.UU. y Europa"
         )
     return Reading(
         "Nube",
         name,
-        3 if major else 2 if incidents else 1,
-        f"{len(incidents)} avisos públicos"
-        + (" en 24 h" if name == "Azure" else " activos"),
-        (link,),
+        level,
+        detail,
+        (CLOUD[name],),
+        cloud_state=seen,
+        critical=any(p == 2 for p, _, _ in active),
     )
+
+
+def correlate_cloud(rows):
+    affected = [r for r in rows if r.sector == "Nube" and r.level >= 2]
+    if len({r.label for r in affected}) >= 2:
+        level = 5 if len({r.label for r in affected if r.critical}) >= 3 else 4
+        for r in affected:
+            r.level = level
 
 
 def jets(now):
@@ -327,10 +517,11 @@ def jets(now):
     )
 
 
-def sources():
+def sources(prior=None):
+    prior = prior or {}
     yield "Aviación", "Jets", jets
     for group, labels, fn in [
-        ("Nube", CLOUD, cloud),
+        ("Nube", CLOUD, lambda name, now: cloud(name, now, prior.get(name))),
         ("Electricidad", GRID, demand),
         ("Internet", EU, network),
         ("Aviación", AIR, flight),

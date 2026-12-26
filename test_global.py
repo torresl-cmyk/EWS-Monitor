@@ -96,11 +96,23 @@ class Global(unittest.TestCase):
     def test_cloud(self):
         for name, body, expected in [
             ("AWS", "[]", 1),
-            ("AWS", '[{"date":1772369485}]', 2),
-            ("AWS", '[{"date":1798295900}]', 3),
-            ("Google Cloud", '[{"begin":"x","status":"SERVICE_OUTAGE"}]', 3),
+            (
+                "AWS",
+                '[{"date":1772369485,"summary":"Disruption","service":"s3-me-south-1"}]',
+                1,
+            ),
+            (
+                "AWS",
+                '[{"date":1798295900,"summary":"Disruption","service":"s3-us-east-1"}]',
+                2,
+            ),
+            (
+                "Google Cloud",
+                '[{"begin":"2026-12-26T10:00:00Z","id":"G","status":"SERVICE_OUTAGE","affected_locations":[{"id":"us-west1"},{"id":"europe-west1"}]}]',
+                3,
+            ),
             ("Azure", "<rss><channel><title>Azure Status</title></channel></rss>", 1),
-            ("Cloudflare", '{"incidents":[{"impact":"minor"}]}', 2),
+            ("Cloudflare", '{"incidents":[{"impact":"minor"}]}', 1),
         ]:
             with patch.object(gs, "get", return_value=body):
                 self.assertEqual(gs.cloud(name, NOW).level, expected)
@@ -172,7 +184,8 @@ class ReportTests(unittest.TestCase):
         ) as send, patch.object(
             g.Path, "write_text"
         ) as write:
-            self.assertEqual(g.main(), 0)
+            with patch("builtins.print"):
+                self.assertEqual(g.main(), 0)
             send.assert_called_once()
             self.assertIn("PRUEBA", send.call_args.args[0])
             write.assert_not_called()
@@ -227,3 +240,87 @@ class AviationRates(unittest.TestCase):
             [c.args[0].splitlines()[0] for c in send.call_args_list],
             ["🟠 NIVEL 3/5 · ALERTA", "🔴 NIVEL 4/5 · GRAVE", "🟣 NIVEL 5/5 · EXTREMO"],
         )
+
+
+class Digital(unittest.TestCase):
+    def event(self, zone, impact=1, age=100, prior=None, name="AWS", title="Incident"):
+        with patch.object(
+            gs, "notices", return_value=[("i", NOW - age, impact, zone, title)]
+        ):
+            return gs.cloud(name, NOW, prior)
+
+    def test_target(self):
+        for region in (
+            "me-central-1",
+            "me-south-1",
+            "ap-south-1",
+            "Bahrain",
+            "Canada",
+            "sa-east-1",
+        ):
+            self.assertEqual(self.event(region, 2).level, 1)
+        for region in (
+            "us-east-1",
+            "us-west2",
+            "europe-west1",
+            "eu-west-2",
+            "West Europe",
+            "East US",
+            "London",
+            "US",
+            "United States",
+        ):
+            self.assertEqual(self.event(region).level, 2)
+        self.assertEqual(self.event("", title="Please contact us").level, 0)
+        self.assertEqual(self.event("us-west-1", 0).level, 1)
+        self.assertEqual(self.event("eu-west-1", age=86400).level, 1)
+
+    def test_change(self):
+        old = self.event("eu-west-2", age=90000)
+        self.assertEqual(old.level, 1)
+        unchanged = self.event(
+            "eu-west-2", age=90100, prior=old.cloud_state, title="Update"
+        )
+        self.assertEqual(unchanged.level, 1)
+        self.assertEqual(self.event("eu-west-2", 2, 90100, old.cloud_state).level, 2)
+        self.assertEqual(
+            self.event("eu-west-2 us-west-1", 1, 90100, old.cloud_state).level, 2
+        )
+        self.assertEqual(
+            self.event("eu-west-2 us-west-1", 2, 90100, old.cloud_state).level, 3
+        )
+        self.assertEqual(self.event("global", 2, 91000).level, 3)
+
+    def test_simultaneous(self):
+        for count, critical, expected in [(1, 1, 2), (2, 0, 4), (3, 2, 4), (3, 3, 5)]:
+            rows = [
+                self.event("us-east-1", 2 if n < critical else 1, name=name)
+                for n, name in enumerate(list(gs.CLOUD)[:count])
+            ]
+            gs.correlate_cloud(rows)
+            self.assertEqual(g.severity(rows), expected)
+        a = self.event("London")
+        gs.correlate_cloud([a, a])
+        self.assertEqual(a.level, 2)
+
+    def test_azure(self):
+        raw = "<rss><channel><title>Azure Status</title><item><title>Service outage - East US and West US</title><pubDate>Sat, 26 Dec 2026 12:00:00 GMT</pubDate></item></channel></rss>"
+        with patch.object(gs, "get", return_value=raw):
+            self.assertEqual(gs.cloud("Azure", NOW).level, 3)
+
+    def test_minor_becomes_major(self):
+        data = {
+            "incidents": [
+                {
+                    "id": "abcd",
+                    "created_at": NOW - 90000,
+                    "name": "London",
+                    "impact": "minor",
+                }
+            ]
+        }
+        with patch.object(gs, "get", side_effect=lambda _: gs.json.dumps(data)):
+            previous = gs.cloud("Cloudflare", NOW)
+            self.assertEqual(previous.level, 1)
+            data["incidents"][0]["impact"] = "major"
+            self.assertEqual(gs.cloud("Cloudflare", NOW, previous.cloud_state).level, 2)
