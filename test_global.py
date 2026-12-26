@@ -1,0 +1,103 @@
+import unittest
+import datetime as dt
+from unittest.mock import Mock, patch
+import global_sources as gs
+import ews_global as g
+from global_sources import Reading as R
+
+NOW = 1798296000
+NET = R(
+    "Internet", "Francia", 3, "-27%", ("https://radar.cloudflare.com/fr/outage-center",)
+)
+ELEC = R("Electricidad", "Francia", 3, "-24%")
+OK = R("Internet", "Francia", 1, "ok")
+GAP = R("Internet", "Francia", 0, "sin datos")
+
+
+class Global(unittest.TestCase):
+    def test_scope(self):
+        checks = list(gs.sources())
+        self.assertEqual(len(checks), 25)
+        self.assertEqual(len({(a, b) for a, b, _ in checks}), 25)
+        self.assertEqual(len(gs.EU), 9)
+        self.assertEqual(
+            {a for a, _, _ in checks}, {"Nube", "Internet", "Aviación", "Electricidad"}
+        )
+
+    def test_alert(self):
+        state = {}
+        send = Mock(return_value=True)
+        for delta, rows, n in [(0, [NET], 1), (900, [NET], 1), (1800, [NET, ELEC], 2)]:
+            g.analyze(rows, state, NOW + delta, False, send)
+            self.assertEqual(send.call_count, n)
+        text = send.call_args.args[0]
+        self.assertIn("NIVEL 4", text)
+        self.assertIn("30 min", text)
+        self.assertIn("https://radar.cloudflare.com", text)
+        self.assertIn("no confirma", text)
+        self.assertEqual(g.severity([NET, ELEC, R("Nube", "AWS", 3, "aviso")]), 5)
+        self.assertEqual(g.severity([NET, NET]), 3)
+
+    def test_missing_is_not_recovery(self):
+        state = {}
+        send = Mock(return_value=True)
+        for n, r in enumerate([NET, GAP, GAP, GAP, GAP]):
+            g.analyze([r], state, NOW + n * 900, False, send)
+        self.assertEqual(send.call_count, 2)
+        self.assertIn("Sin datos", send.call_args.args[0])
+        self.assertTrue(state["active"])
+        delivered, _ = g.analyze([OK], state, NOW + 4500, False, send)
+        self.assertEqual(delivered, ["cierre", "recuperación"])
+
+    def test_delivery(self):
+        state = {}
+        send = Mock(side_effect=[False, True, True])
+        self.assertEqual(g.analyze([NET], state, NOW, False, send)[1], ["alerta"])
+        self.assertNotIn("active", state)
+        self.assertEqual(
+            g.analyze([NET], state, NOW + 900, True, send)[0], ["alerta", "latido"]
+        )
+
+    def test_old_rss(self):
+        with patch.object(
+            gs,
+            "get",
+            return_value="<rss><channel><item><pubDate>Fri, 18 Dec 2026 18:29:30 GMT</pubDate></item></channel></rss>",
+        ):
+            self.assertEqual(gs.jets(NOW).level, 1)
+            jet = gs.jets(1797618600)
+            self.assertEqual(jet.level, 3)
+            s = {}
+            self.assertEqual(
+                g.analyze([jet], s, NOW, False, lambda x: True)[0], ["alerta"]
+            )
+            self.assertFalse(g.analyze([jet], s, NOW + 900, False, lambda x: True)[0])
+
+    def test_load(self):
+        with patch.object(
+            gs, "power_rows", return_value=[(NOW - 900, 72, 100), (NOW, 75, 100)]
+        ):
+            self.assertEqual(gs.demand("Francia", NOW).level, 3)
+            with self.assertRaises(ValueError):
+                gs.demand("Francia", NOW + 6000)
+
+    def test_cloud(self):
+        for name, body, expected in [
+            ("AWS", "[]", 1),
+            ("Google Cloud", '[{"begin":"x","status":"SERVICE_OUTAGE"}]', 3),
+            ("Azure", "<rss><channel><title>Azure Status</title></channel></rss>", 1),
+            ("Cloudflare", '{"incidents":[{"impact":"minor"}]}', 2),
+        ]:
+            with patch.object(gs, "get", return_value=body):
+                self.assertEqual(gs.cloud(name, NOW).level, expected)
+
+    def test_duplicate(self):
+        with patch.object(g, "collect") as fetch, patch.object(
+            g.Path, "exists", return_value=True
+        ), patch.object(
+            g.Path, "read_text", return_value='{"last_poll":1798295990}'
+        ), patch.object(
+            g.time, "time", return_value=NOW
+        ):
+            self.assertEqual(g.main(), 0)
+            fetch.assert_not_called()
