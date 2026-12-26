@@ -4,12 +4,14 @@ on:
   push:
     branches: [main]
     paths:
+      - 'global_sources.py'
+      - 'ews_global.py'
+      - 'test_global.py'
       - 'ews_signals.py'
       - 'test_ews_signals.py'
       - '.github/workflows/ews-monitor.yml'
   schedule:
-    - cron: "5,35 * * * *"
-    - cron: "0 18 * * 6"
+    - cron: "0,15,30,45 * * * *"
   workflow_dispatch:
     inputs:
       heartbeat:
@@ -35,8 +37,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: python -m unittest -v test_ews_signals
-      - run: python ews_signals.py --dry-run
+      - run: python -m unittest -v test_ews_signals test_global
+      - run: python ews_global.py --dry-run
 
   check:
     if: github.event_name != 'push'
@@ -51,25 +53,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Consultar EWS y avisar
-        env:
-          EWS_MODE: ${{ vars.EWS_MODE }}
-          EWS_DASHBOARD_URL: ${{ vars.EWS_DASHBOARD_URL }}
-          EWS_THRESHOLD: ${{ vars.EWS_THRESHOLD }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EWS_HEARTBEAT: ${{ (github.event.schedule == '0 18 * * 6' || github.event.inputs.heartbeat == 'true') && '1' || '' }}
-        run: python ews_alert.py
-
-      - name: Internet, cortes de luz y cancelaciones
-        if: ${{ !cancelled() }}
+      - name: EWS Global cada 15 minutos
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python ews_signals.py
+          EWS_HEARTBEAT: ${{ inputs.heartbeat && '1' || '' }}
+        run: python ews_global.py
 
       - name: Persistir estado e historico
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('ews_log.csv') != '' }}
         run: |
           set -euo pipefail
           git config user.name "ews-bot"
