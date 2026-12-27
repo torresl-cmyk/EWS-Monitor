@@ -4,9 +4,9 @@
   "failures": {},
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798353060,
+  "last_poll": 1798354875,
   "heartbeat_date": "2026-12-26",
-  "level": 1,
+  "level": 2,
   "cloud_state": {
     "AWS": {
       "arn:aws:health:me-central-1::event/MULTIPLE_SERVICES/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE_5E6B8_EF2498889B5": {
