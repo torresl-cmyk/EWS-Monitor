@@ -2,11 +2,11 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Electricidad Alemania": 8
+    "Electricidad Alemania": 9
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798448477,
+  "last_poll": 1798450262,
   "heartbeat_date": "2026-12-26",
   "level": 2,
   "cloud_state": {
