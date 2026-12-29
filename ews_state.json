@@ -2,13 +2,13 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Electricidad Alemania": 18
+    "Electricidad Alemania": 19
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798552888,
+  "last_poll": 1798554662,
   "heartbeat_date": "2026-12-26",
-  "level": 2,
+  "level": 1,
   "cloud_state": {
     "AWS": {
       "arn:aws:health:eu-central-1::event/CONNECT/AWS_CONNECT_OPERATIONAL_ISSUE/AWS_CONNECT_OPERATIONAL_ISSUE_E2469_F8E48345915": {
