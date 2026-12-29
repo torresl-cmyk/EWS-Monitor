@@ -12953,3 +12953,28 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2026-12-29T12:01:12+00:00,Aviación FRA,1,,,False,salidas 0% · llegadas 0%
 2026-12-29T12:01:12+00:00,Aviación CDG,1,,,False,salidas 0% · llegadas 0%
 2026-12-29T12:01:12+00:00,global,2,,,False,23/24; []; errores=[]
+2026-12-29T12:31:06+00:00,Aviación Jets,1,,,False,sin evento reciente de nivel 5
+2026-12-29T12:31:06+00:00,Nube AWS,2,,,False,1 avisos relevantes · Europa
+2026-12-29T12:31:06+00:00,Nube Azure,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2026-12-29T12:31:06+00:00,Nube Google Cloud,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2026-12-29T12:31:06+00:00,Nube Cloudflare,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2026-12-29T12:31:06+00:00,Electricidad Francia,1,,,False,demanda -1.8% vs prevista (16 min de antigüedad)
+2026-12-29T12:31:06+00:00,Electricidad Alemania,0,,,False,sin datos
+2026-12-29T12:31:06+00:00,Electricidad California,1,,,False,demanda -2.7% vs prevista (11 min de antigüedad)
+2026-12-29T12:31:06+00:00,Electricidad Nueva York,1,,,False,demanda +0.8% vs prevista (16 min de antigüedad)
+2026-12-29T12:31:06+00:00,Internet Alemania,1,,,False,+0.2% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Francia,1,,,False,+0.3% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Reino Unido,1,,,False,+0.1% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet España,1,,,False,+0.2% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Italia,1,,,False,+0.3% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Países Bajos,1,,,False,+0.0% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Suiza,1,,,False,-0.1% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Suecia,1,,,False,+0.4% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Internet Polonia,1,,,False,+0.3% de redes que responden vs mediana 7 días
+2026-12-29T12:31:06+00:00,Aviación JFK,1,,,False,salidas 0% · llegadas 2%
+2026-12-29T12:31:06+00:00,Aviación ATL,1,,,False,salidas 0% · llegadas 0%
+2026-12-29T12:31:06+00:00,Aviación ORD,1,,,False,salidas 0% · llegadas 0%
+2026-12-29T12:31:06+00:00,Aviación LHR,1,,,False,salidas 0% · llegadas 0%
+2026-12-29T12:31:06+00:00,Aviación FRA,1,,,False,salidas 0% · llegadas 0%
+2026-12-29T12:31:06+00:00,Aviación CDG,1,,,False,salidas 0% · llegadas 0%
+2026-12-29T12:31:06+00:00,global,2,,,False,23/24; []; errores=[]
