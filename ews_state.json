@@ -2,11 +2,11 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Electricidad Alemania": 7
+    "Electricidad Alemania": 8
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798619463,
+  "last_poll": 1798621272,
   "heartbeat_date": "2026-12-26",
   "level": 1,
   "cloud_state": {
@@ -27,6 +27,14 @@
     "Azure": {},
     "Google Cloud": {},
     "Cloudflare": {
+      "0cff0oosv7m5": {
+        "power": 0,
+        "areas": [
+          "EE.UU."
+        ],
+        "multi": false,
+        "since": 1798620596
+      },
       "qknwl1v68721": {
         "power": 0,
         "areas": [],
