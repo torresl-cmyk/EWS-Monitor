@@ -2,11 +2,15 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Electricidad Alemania": 40
+    "Electricidad Alemania": 41,
+    "Internet Reino Unido": 1,
+    "Internet España": 1,
+    "Internet Italia": 1,
+    "Internet Países Bajos": 1
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798767053,
+  "last_poll": 1798768869,
   "heartbeat_date": "2026-12-26",
   "level": 1,
   "cloud_state": {
