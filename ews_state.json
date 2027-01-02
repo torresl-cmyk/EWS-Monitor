@@ -2,11 +2,20 @@
   "last_rss_guid": "ews-emergency-level-5-2026-12-18T18:29:30+00:00",
   "last_alert_ts": "2026-12-18T19:01:16+00:00",
   "failures": {
-    "Electricidad Alemania": 87
+    "Electricidad Alemania": 88,
+    "Internet Alemania": 1,
+    "Internet Francia": 1,
+    "Internet Reino Unido": 1,
+    "Internet España": 1,
+    "Internet Italia": 1,
+    "Internet Países Bajos": 1,
+    "Internet Suiza": 1,
+    "Internet Suecia": 1,
+    "Internet Polonia": 1
   },
   "reported": [],
   "alerts_7d": [],
-  "last_poll": 1798848075,
+  "last_poll": 1798849856,
   "heartbeat_date": "2026-12-26",
   "level": 1,
   "cloud_state": {
@@ -27,12 +36,6 @@
     "Azure": {},
     "Google Cloud": {},
     "Cloudflare": {
-      "j3evxpmhjttq": {
-        "power": 0,
-        "areas": [],
-        "multi": false,
-        "since": 1798823577
-      },
       "qknwl1v68721": {
         "power": 0,
         "areas": [],
