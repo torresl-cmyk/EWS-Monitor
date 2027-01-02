@@ -17753,3 +17753,28 @@ timestamp_utc,mode,level,airborne,expected,alerted,detail
 2027-01-02T09:30:59+00:00,Aviación FRA,1,,,False,salidas 1% · llegadas 0%
 2027-01-02T09:30:59+00:00,Aviación CDG,1,,,False,salidas 1% · llegadas 0%
 2027-01-02T09:30:59+00:00,global,1,,,False,23/24; []; errores=[]
+2027-01-02T09:51:09+00:00,Aviación Jets,1,,,False,sin evento reciente de nivel 5
+2027-01-02T09:51:09+00:00,Nube AWS,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2027-01-02T09:51:09+00:00,Nube Azure,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2027-01-02T09:51:09+00:00,Nube Google Cloud,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2027-01-02T09:51:09+00:00,Nube Cloudflare,1,,,False,0 avisos relevantes en EE.UU. y Europa
+2027-01-02T09:51:09+00:00,Electricidad Francia,1,,,False,demanda -4.7% vs prevista (21 min de antigüedad)
+2027-01-02T09:51:09+00:00,Electricidad Alemania,0,,,False,sin datos
+2027-01-02T09:51:09+00:00,Electricidad California,1,,,False,demanda -4.6% vs prevista (16 min de antigüedad)
+2027-01-02T09:51:09+00:00,Electricidad Nueva York,1,,,False,demanda +4.5% vs prevista (16 min de antigüedad)
+2027-01-02T09:51:09+00:00,Internet Alemania,1,,,False,+0.0% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Francia,1,,,False,-0.3% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Reino Unido,1,,,False,+0.0% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet España,1,,,False,-0.2% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Italia,1,,,False,+0.0% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Países Bajos,1,,,False,-0.0% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Suiza,1,,,False,-0.1% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Suecia,1,,,False,-0.2% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Internet Polonia,1,,,False,+0.1% de redes que responden vs mediana 7 días
+2027-01-02T09:51:09+00:00,Aviación JFK,1,,,False,salidas 1% · llegadas 1%
+2027-01-02T09:51:09+00:00,Aviación ATL,1,,,False,salidas 0% · llegadas 0%
+2027-01-02T09:51:09+00:00,Aviación ORD,1,,,False,salidas 0% · llegadas 0%
+2027-01-02T09:51:09+00:00,Aviación LHR,1,,,False,salidas 2% · llegadas 1%
+2027-01-02T09:51:09+00:00,Aviación FRA,1,,,False,salidas 1% · llegadas 0%
+2027-01-02T09:51:09+00:00,Aviación CDG,1,,,False,salidas 1% · llegadas 0%
+2027-01-02T09:51:09+00:00,global,1,,,False,23/24; []; errores=[]
